@@ -1,16 +1,25 @@
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
+import { SignJWT, jwtVerify } from "jose";
+
+const jwtSecretKey = process.env.JWT_SECRET_KEY;
+const jwtEncodedKey = new TextEncoder().encode(jwtSecretKey);
 
 const loginExpSeconds = Number(process.env.LOGIN_EXPIRATION_SECONDS) || 86400;
 const loginExpStr = process.env.LOGIN_EXPIRATION_STRING || "1d";
 const loginCookieName = process.env.LOGIN_COOKIE_NAME || "loginSession";
 
-// export async function hashPassword(password: string) {
-//   const hash = await bcrypt.hash(password, 10);
-//   const base64 = Buffer.from(hash).toString("base64");
+type JwtPayload = {
+  username: string;
+  expiresAt: Date;
+};
 
-//   return base64;
-// }
+export async function hashPassword(password: string) {
+  const hash = await bcrypt.hash(password, 10);
+  const base64 = Buffer.from(hash).toString("base64");
+
+  return base64;
+}
 
 export async function verifyPassword(password: string, base64Hash: string) {
   const hash = Buffer.from(base64Hash, "base64").toString("utf-8");
@@ -20,7 +29,7 @@ export async function verifyPassword(password: string, base64Hash: string) {
 
 export async function createLoginSession(username: string) {
   const expiresAt = new Date(Date.now() + loginExpSeconds * 1000);
-  const loginSession = username + "QUAQUER COISA";
+  const loginSession = await signJwt({ username, expiresAt });
   const cookieStore = await cookies();
 
   cookieStore.set(loginCookieName, loginSession, {
@@ -31,10 +40,19 @@ export async function createLoginSession(username: string) {
   });
 }
 
-// (async () => {
-//   const isPasswordValid = await verifyPassword(
-//     "12345",
-//     "JDJiJDEwJGdla2Rsd0J2YjFvUm1GQlpuVk5OcHU2MUNreHNBQ0xDL2FFOW9xZ1ViN2hEdFh2Yy5qNjcu"
-//   );
-//   console.log({ isPasswordValid });
-// })();
+export async function deleteLoginSession() {
+  const cookieStore = await cookies();
+  cookieStore.set(loginCookieName, "", { expires: new Date(0) });
+  cookieStore.delete(loginCookieName);
+}
+
+export async function signJwt(jwtPayload: JwtPayload) {
+  return new SignJWT(jwtPayload)
+    .setProtectedHeader({
+      alg: "HS256",
+      typ: "JWT",
+    })
+    .setIssuedAt()
+    .setExpirationTime(loginExpStr)
+    .sign(jwtEncodedKey);
+}
