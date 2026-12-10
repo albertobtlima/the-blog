@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { redirect } from "next/navigation";
 
 const jwtSecretKey = process.env.JWT_SECRET_KEY;
 const jwtEncodedKey = new TextEncoder().encode(jwtSecretKey);
@@ -55,7 +56,21 @@ export async function getLoginSession() {
   return verifyJwt(jwt);
 }
 
-export async function verifyLoginSession() {}
+export async function verifyLoginSession() {
+  const jwtPayload = await getLoginSession();
+
+  if (!jwtPayload) return false;
+
+  return jwtPayload?.username === process.env.LOGIN_USER;
+}
+
+export async function requireLoginSessionOrRedirect() {
+  const isAuthenticated = await verifyLoginSession();
+
+  if (!isAuthenticated) {
+    redirect("/admin/login");
+  }
+}
 
 export async function signJwt(jwtPayload: JwtPayload) {
   return new SignJWT(jwtPayload)
