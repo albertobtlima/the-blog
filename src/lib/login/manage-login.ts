@@ -46,6 +46,17 @@ export async function deleteLoginSession() {
   cookieStore.delete(loginCookieName);
 }
 
+export async function getLoginSession() {
+  const cookieStore = await cookies();
+  const jwt = cookieStore.get(loginCookieName)?.value;
+
+  if (!jwt) return;
+
+  return verifyJwt(jwt);
+}
+
+export async function verifyLoginSession() {}
+
 export async function signJwt(jwtPayload: JwtPayload) {
   return new SignJWT(jwtPayload)
     .setProtectedHeader({
@@ -55,4 +66,16 @@ export async function signJwt(jwtPayload: JwtPayload) {
     .setIssuedAt()
     .setExpirationTime(loginExpStr)
     .sign(jwtEncodedKey);
+}
+
+export async function verifyJwt(jwt: string | undefined = "") {
+  try {
+    const { payload } = await jwtVerify(jwt, jwtEncodedKey, {
+      algorithms: ["HS256"],
+    });
+    return payload;
+  } catch {
+    console.log("Invalid Token");
+    return false;
+  }
 }
