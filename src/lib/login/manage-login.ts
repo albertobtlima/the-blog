@@ -1,11 +1,16 @@
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 
-export async function hashPassword(password: string) {
-  const hash = await bcrypt.hash(password, 10);
-  const base64 = Buffer.from(hash).toString("base64");
+const loginExpSeconds = Number(process.env.LOGIN_EXPIRATION_SECONDS) || 86400;
+const loginExpStr = process.env.LOGIN_EXPIRATION_STRING || "1d";
+const loginCookieName = process.env.LOGIN_COOKIE_NAME || "loginSession";
 
-  return base64;
-}
+// export async function hashPassword(password: string) {
+//   const hash = await bcrypt.hash(password, 10);
+//   const base64 = Buffer.from(hash).toString("base64");
+
+//   return base64;
+// }
 
 export async function verifyPassword(password: string, base64Hash: string) {
   const hash = Buffer.from(base64Hash, "base64").toString("utf-8");
@@ -13,10 +18,23 @@ export async function verifyPassword(password: string, base64Hash: string) {
   return bcrypt.compare(password, hash);
 }
 
-(async () => {
-  const isPasswordValid = await verifyPassword(
-    "12345",
-    "JDJiJDEwJGdla2Rsd0J2YjFvUm1GQlpuVk5OcHU2MUNreHNBQ0xDL2FFOW9xZ1ViN2hEdFh2Yy5qNjcu"
-  );
-  console.log({ isPasswordValid });
-})();
+export async function createLoginSession(username: string) {
+  const expiresAt = new Date(Date.now() + loginExpSeconds * 1000);
+  const loginSession = username + "QUAQUER COISA";
+  const cookieStore = await cookies();
+
+  cookieStore.set(loginCookieName, loginSession, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    expires: expiresAt,
+  });
+}
+
+// (async () => {
+//   const isPasswordValid = await verifyPassword(
+//     "12345",
+//     "JDJiJDEwJGdla2Rsd0J2YjFvUm1GQlpuVk5OcHU2MUNreHNBQ0xDL2FFOW9xZ1ViN2hEdFh2Yy5qNjcu"
+//   );
+//   console.log({ isPasswordValid });
+// })();
